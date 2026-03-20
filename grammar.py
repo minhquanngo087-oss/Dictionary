@@ -345,6 +345,66 @@ class ModernLinguistGUI:
         except:
             pass
 
+# ---------------------------------------------------------------------------
+# SQLite / Wiktionary offline dictionary
+# ---------------------------------------------------------------------------
+DB_PATH = os.path.expanduser("~/.local/share/dict-data/wiktionary.db")
+
+def lookup_word_from_db(word):
+    """
+    Look up *word* in the local Wiktionary SQLite database.
+    Returns a formatted string on success, or None when the word is absent
+    or the DB file does not exist yet.
+    """
+    if not os.path.exists(DB_PATH):
+        return None
+    try:
+        conn = sqlite3.connect(DB_PATH)
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT part_of_speech, definition, ipa FROM words WHERE word LIKE ? LIMIT 10",
+            (word,)
+        )
+        rows = cursor.fetchall()
+        conn.close()
+
+        if not rows:
+            return None
+
+        lines = [f"Word: {word}"]
+        ipa_added = False
+        for pos, definition, ipa in rows:
+            if ipa and not ipa_added:
+                ipa_match = re.search(r'/[^/]+/', ipa)
+                if ipa_match:
+                    lines.append(f"IPA: {ipa_match.group(0)}")
+                    ipa_added = True
+
+            # Strip Wiktionary wiki-markup
+            clean_def = re.sub(r'\{\{[^}]*\}\}', '', definition)
+            clean_def = re.sub(r'\[\[([^\]|]*\|)?([^\]]*)\]\]', r'\2', clean_def)
+            clean_def = re.sub(r'[{}]', '', clean_def).strip()
+
+            if not clean_def or len(clean_def) < 2:
+                continue
+
+            lines.append(f"Part of Speech: {pos}")
+            lines.append(f"Definition: {clean_def}")
+            break  # only first valid definition
+
+        return "\n".join(lines) if len(lines) > 1 else None
+    except Exception:
+        return None
+
+
+def lookup_word(word):
+    """DB-first lookup; falls back to Gemini AI when word is not in local DB."""
+    db_result = lookup_word_from_db(word)
+    if db_result:
+        return db_result
+    return lookup_word_with_ai(word)
+
+
 def lookup_word_with_ai(word):
     global current_key_idx
     prompt = f"""

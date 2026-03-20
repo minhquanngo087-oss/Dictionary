@@ -37,7 +37,13 @@ API_KEYS = [
 ]
 ```
 
-### 4. Run the Application
+### 4. Build Offline Dictionary (Optional but Recommended)
+```bash
+python setup_dictionary.py
+```
+This downloads the Wiktionary dump (~400 MB) and builds a local SQLite database so dictionary lookups work **instantly without any API call**. The AI is only used as a fallback.
+
+### 5. Run the Application
 ```bash
 python grammar.py
 ```
@@ -99,6 +105,7 @@ Usage: For actions that started in the past and continue now
 ```
 Grammarc checker/
 ├── grammar.py              # Main application
+├── setup_dictionary.py     # Offline dictionary builder
 ├── README.md               # Original documentation
 ├── README_AI_LINGUIST.md   # This file
 ├── Grammar_check/          # Virtual environment
