@@ -1,5 +1,21 @@
+# Test files
 test_keys.py
 test_toast.py
-test_clipboard.py
 test_toast.ps1
-test_toast.py
+test_clipboard.py
+
+# Data files
+vi-extract.jsonl.gz
+*.jsonl.gz
+*.db
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Virtual environment
+Grammar_check/
+
+# Old gitignore
+.gitignore.txt
