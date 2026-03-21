@@ -15,7 +15,7 @@ __pycache__/
 *.pyo
 
 # Virtual environment
-Grammar_check/
+grammar/
 
 # Old gitignore
 .gitignore.txt

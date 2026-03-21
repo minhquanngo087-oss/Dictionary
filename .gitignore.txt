@@ -1,2 +1,0 @@
-grammar/ 
-vi-extract.jsonl.gz/
