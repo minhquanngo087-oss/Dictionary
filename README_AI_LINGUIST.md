@@ -1,21 +1,27 @@
-# AI Linguist - Desktop Grammar & Dictionary Tool
+# AI Linguist — Desktop Grammar & Dictionary Tool
 
-A lightweight desktop application that provides AI-powered dictionary lookup and grammatical analysis using Google's Gemini AI.
+A lightweight Windows desktop app that provides **instant word lookup** and **AI-powered grammar analysis** using Google Gemini and a local offline dictionary.
+
+---
 
 ## ✨ Features
 
-- **📖 Dictionary Lookup (`Ctrl+Q`)**: Instant definitions with IPA pronunciation, part of speech, examples, and synonyms
-- **🔍 Grammar Analysis (`Ctrl+R`)**: Detailed sentence structure breakdown with formulas and vocabulary explanations
-- **📋 Clipboard Integration**: Automatically captures selected text from any application
-- **🪟 Floating GUI**: Clean, minimal interface that appears only when needed
-- **🔄 API Key Rotation**: Multiple API keys support to handle rate limits
-- **🔒 Single Instance**: Prevents duplicate processes
+- **📖 Dictionary — DB mode (`Ctrl+Shift+Q`)**: Looks up the local Wiktionary SQLite database first (instant, offline). Falls back to Gemini AI if the word isn't found.
+- **🤖 Dictionary — AI mode (`Ctrl+M`)**: Sends the word directly to Gemini API, bypassing the local DB. Always returns a modern, clean definition.
+- **🔍 Grammar Analysis (`Alt+Shift+W`)**: Deep sentence analysis — tense, formula, diagram, vocabulary, and Vietnamese translation.
+- **🪟 Floating Popup**: Results appear in a small corner popup (main window stays hidden). Auto-closes after 12 seconds. **Hover to pause** the timer.
+- **🔄 API Key Rotation**: Automatically rotates through multiple Gemini keys on rate-limit (429) errors.
+- **🔒 Single Instance**: Prevents duplicate processes.
+
+---
 
 ## 📋 Requirements
 
 - Python 3.8+
-- Windows OS
-- Google Gemini API keys (get free keys at [Google AI Studio](https://aistudio.google.com/app/apikey))
+- Windows 10/11
+- Google Gemini API key(s) — get free keys at [Google AI Studio](https://aistudio.google.com/app/apikey)
+
+---
 
 ## 🚀 Quick Start
 
@@ -26,108 +32,128 @@ Grammar_check\Scripts\activate
 
 ### 2. Install Dependencies
 ```bash
-pip install keyboard pyperclip google-genai
+pip install pynput pyperclip google-genai
 ```
 
 ### 3. Configure API Keys
-Open `grammar.py` and replace the API keys (lines 22-27):
+Open `grammar.py` and replace the placeholder keys:
 ```python
 API_KEYS = [
-    "YOUR_API_KEY_HERE",
+    "YOUR_GEMINI_API_KEY_1",
+    "YOUR_GEMINI_API_KEY_2",   # optional, for rotation
 ]
 ```
 
-### 4. Build Offline Dictionary (Optional but Recommended)
+### 4. Build Offline Dictionary (Recommended)
 ```bash
 python setup_dictionary.py
 ```
-This downloads the Wiktionary dump (~400 MB) and builds a local SQLite database so dictionary lookups work **instantly without any API call**. The AI is only used as a fallback.
+Downloads the Wiktionary dump (~400 MB) and builds a local SQLite database (`wiktionary.db`). Once built, `Ctrl+Shift+Q` lookups are instant and don't use any API quota.
 
-### 5. Run the Application
+### 5. Run
 ```bash
 python grammar.py
 ```
 
-## 📖 Usage
+---
 
-| Action | Hotkey | Description |
+## ⌨️ Hotkeys
+
+| Hotkey | Action | Data source |
 |--------|--------|-------------|
-| Dictionary Lookup | `Ctrl+Q` | Select a word → Press → Get definition |
-| Grammar Analysis | `Ctrl+R` | Select a sentence → Press → Get analysis |
-| Close Window | `ESC` | Hide the floating window |
+| `Ctrl+Shift+Q` | Dictionary lookup | Local DB → Gemini AI fallback |
+| `Ctrl+M` | Dictionary lookup (AI only) | Gemini API directly |
+| `Alt+Shift+W` | Grammar analysis | Gemini API |
+| `Ctrl+Alt+X` | Quit app | — |
+| `ESC` | Hide popup / window | — |
 
-### Example Output
+**How to use:** Select/highlight a word or sentence in any application → press the hotkey.
 
-**Dictionary Lookup:**
+---
+
+## 📖 Example Output
+
+**Dictionary (`Ctrl+Shift+Q` or `Ctrl+M`):**
 ```
 Word: ephemeral
-IPA: [əˈfem(ə)rəl]
+IPA: /ɪˈfemərəl/
 Part of Speech: adjective
-Definition: Lasting for a very short time
-Example: The ephemeral beauty of cherry blossoms
-Synonyms: temporary, fleeting, short-lived
+Vietnamese: tồn tại ngắn ngủi
+Definition: Lasting for only a short time.
+Example: The ephemeral nature of social media trends makes long-term planning difficult.
 ```
 
-**Grammar Analysis:**
+**Grammar Analysis (`Alt+Shift+W`):**
 ```
---- GRAMMAR ---
+--- GRAMMAR STRUCTURE ---
 Name: Present Perfect Continuous
-Formula: Subject + have/has + been + verb-ing
-Usage: For actions that started in the past and continue now
+(+) S + have/has + been + V-ing
+(-) S + haven't/hasn't + been + V-ing
+(?) Have/Has + S + been + V-ing?
 
---- VOCABULARY ---
-• persistent (adjective): continuing firmly
+--- SENTENCE ANALYSIS ---
+• "have been studying" → Present perfect continuous verb phrase
+
+--- TRANSLATE SENTENCE ---
+Tôi đã đang học tiếng Anh được ba năm.
 ```
+
+---
 
 ## ⚙️ Configuration
 
-### API Keys
-- Add multiple keys to handle rate limits (429 errors)
-- The app automatically rotates keys when one hits the limit
-- Keep keys secret - don't commit to version control
+| Setting | Location | Default |
+|---------|----------|---------|
+| API keys | Top of `grammar.py` | — |
+| AI model | `lookup_word_with_ai()` / `analyze_structure_with_ai()` | `gemini-2.5-flash` |
+| Popup auto-close delay | `show_result()` → `auto_close_ms` | `12000` ms |
 
-### Customization
-- Window size: Modify `window_width` and `window_height` in `grammar.py`
-- Hotkeys: Change `'ctrl+q'` and `'ctrl+r'` in the `start_listener` function
-- Model: Update `model='gemini-2.5-flash'` to use different Gemini models
+---
 
 ## 🐛 Troubleshooting
 
 | Problem | Solution |
 |---------|----------|
-| "No text selected" | Highlight text before pressing hotkey |
-| API Error 429 | Add more API keys to the list |
-| Hotkeys not responding | Run as Administrator |
-| Window doesn't appear | Check if app is already running in system tray |
+| "No text selected" | Highlight text **before** pressing hotkey |
+| API Error 429 | Add more API keys to `API_KEYS` list |
+| Hotkeys not responding | Run terminal as Administrator |
+| Popup doesn't appear | Check taskbar — app may already be running |
+| `wiktionary.db` missing | Run `python setup_dictionary.py` first |
+
+---
 
 ## 📁 Project Structure
 
 ```
 Grammarc checker/
 ├── grammar.py              # Main application
-├── setup_dictionary.py     # Offline dictionary builder
-├── README.md               # Original documentation
+├── setup_dictionary.py     # Wiktionary DB builder
+├── wiktionary.db           # SQLite offline dictionary (after setup)
 ├── README_AI_LINGUIST.md   # This file
-├── Grammar_check/          # Virtual environment
-└── grammar-and-vocabulary-practice-upper-intermediate-b2.pdf
+└── Grammar_check/          # Python virtual environment
 ```
 
-## 🔐 Security Notice
+---
 
-⚠️ **Never share or commit your API keys!** The current implementation has hardcoded keys in `grammar.py`. For production use, consider:
+## 🔐 Security
 
+⚠️ **Never commit API keys to version control.**  
+Use environment variables for production:
 ```python
 import os
-API_KEYS = [os.getenv('GEMINI_API_KEY')]
+API_KEYS = [os.getenv("GEMINI_API_KEY")]
 ```
+
+---
 
 ## 📄 License
 
-MIT License - Feel free to modify and distribute.
+MIT — free to use, modify, and distribute.
 
 ## 🙏 Credits
 
-- Built with [Google Gemini AI](https://ai.google.dev/)
-- GUI: Tkinter
-- Hotkey handling: `keyboard` library
-- Clipboard access: `pyperclip`
+- AI: [Google Gemini](https://ai.google.dev/)
+- Offline dictionary data: [Wiktionary](https://www.wiktionary.org/)
+- GUI: Tkinter (Python standard library)
+- Hotkeys: `pynput`
+- Clipboard: `pyperclip`
