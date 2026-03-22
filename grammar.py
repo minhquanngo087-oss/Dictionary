@@ -32,13 +32,36 @@ except socket.error:
 # ==========================================
 
 # ==========================================
-# 🛑 PUT YOUR API KEYS HERE 🛑
-API_KEYS = [
-    "AIzaSyB2To5NhDfPh3Q6kA_W5BNtCPBcOM0Ztc8", 
+# 🛑 API KEY MANAGEMENT 🛑
+API_KEYS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "api_keys.txt")
+
+_DEFAULT_KEYS = [
+    "AIzaSyB2To5NhDfPh3Q6kA_W5BNtCPBcOM0Ztc8",
     "AIzaSyCWM6_GVbZJJRe63nduLZ31JyEWQbnOZ-M",
     "AIzaSyB4z2LVXgrjIrmOnTDQSHeP2BhC-FDxL6c",
     "AIzaSyB9FdsKV0VVQDCmuiLtz0Fj_8v8CJ1sRAw"
 ]
+
+def load_api_keys():
+    """Load API keys from file, fall back to defaults."""
+    if os.path.exists(API_KEYS_FILE):
+        try:
+            with open(API_KEYS_FILE, "r", encoding="utf-8") as f:
+                keys = [line.strip() for line in f if line.strip() and not line.strip().startswith("#")]
+            if keys:
+                return keys
+        except Exception:
+            pass
+    return list(_DEFAULT_KEYS)
+
+def save_api_keys(keys_list):
+    """Save API keys to file."""
+    with open(API_KEYS_FILE, "w", encoding="utf-8") as f:
+        f.write("# API Keys - one per line\n")
+        for key in keys_list:
+            f.write(key + "\n")
+
+API_KEYS = load_api_keys()
 # ==========================================
 
 current_key_idx = 0
@@ -128,9 +151,108 @@ class ModernLinguistGUI:
         self.header_accent_bottom.pack(fill=tk.X, side=tk.BOTTOM)
         self.header_accent_bottom.create_rectangle(0, 0, self.window_width, 2, fill="#6366f1", outline="")
 
+        # ═══════════════════════════════════════════════════════════════
+        # API KEY SETTINGS PANEL (collapsible)
+        # ═══════════════════════════════════════════════════════════════
+        self._api_panel_open = False
+
+        # Toggle button row
+        self.api_toggle_frame = tk.Frame(self.root, bg="#0d0d1a")
+        self.api_toggle_frame.pack(fill=tk.X, padx=30, pady=(12, 0))
+
+        self.api_toggle_btn = tk.Label(
+            self.api_toggle_frame,
+            text="⚙️  API Keys  ▸",
+            font=("Segoe UI", 10, "bold"),
+            fg="#6366f1", bg="#0d0d1a",
+            cursor="hand2"
+        )
+        self.api_toggle_btn.pack(side=tk.LEFT)
+        self.api_toggle_btn.bind("<Button-1>", lambda e: self._toggle_api_panel())
+
+        self.api_key_count_label = tk.Label(
+            self.api_toggle_frame,
+            text=f"  ({len(API_KEYS)} keys loaded)",
+            font=("Segoe UI", 9),
+            fg="#475569", bg="#0d0d1a"
+        )
+        self.api_key_count_label.pack(side=tk.LEFT)
+
+        # Collapsible panel
+        self.api_panel = tk.Frame(self.root, bg="#161632")
+        # Not packed yet — hidden by default
+
+        # Panel inner content
+        api_inner = tk.Frame(self.api_panel, bg="#161632")
+        api_inner.pack(fill=tk.BOTH, expand=True, padx=16, pady=12)
+
+        tk.Label(api_inner, text="Enter API keys (one per line):",
+                 font=("Segoe UI", 9), fg="#94a3b8", bg="#161632",
+                 anchor="w").pack(fill=tk.X, pady=(0, 6))
+
+        # Textarea frame with scrollbar
+        api_text_frame = tk.Frame(api_inner, bg="#0d0d1a")
+        api_text_frame.pack(fill=tk.BOTH, expand=True)
+
+        self.api_textarea = tk.Text(
+            api_text_frame, wrap=tk.NONE, font=("Consolas", 10),
+            bg="#0d0d1a", fg="#e2e8f0", relief=tk.FLAT,
+            padx=10, pady=8, borderwidth=0, highlightthickness=1,
+            highlightcolor="#6366f1", highlightbackground="#334155",
+            insertbackground="#6366f1", height=5,
+            selectbackground="#6366f1", selectforeground="#ffffff"
+        )
+        api_scrollbar_y = tk.Scrollbar(
+            api_text_frame, command=self.api_textarea.yview,
+            bg="#161632", activebackground="#6366f1",
+            troughcolor="#0d0d1a", width=10
+        )
+        api_scrollbar_x = tk.Scrollbar(
+            api_text_frame, orient=tk.HORIZONTAL,
+            command=self.api_textarea.xview,
+            bg="#161632", activebackground="#6366f1",
+            troughcolor="#0d0d1a", width=10
+        )
+        self.api_textarea.config(
+            yscrollcommand=api_scrollbar_y.set,
+            xscrollcommand=api_scrollbar_x.set
+        )
+        api_scrollbar_y.pack(side=tk.RIGHT, fill=tk.Y)
+        api_scrollbar_x.pack(side=tk.BOTTOM, fill=tk.X)
+        self.api_textarea.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+
+        # Load current keys into textarea
+        self.api_textarea.insert(tk.END, "\n".join(API_KEYS))
+
+        # Button row
+        api_btn_frame = tk.Frame(api_inner, bg="#161632")
+        api_btn_frame.pack(fill=tk.X, pady=(10, 0))
+
+        self.api_save_btn = tk.Label(
+            api_btn_frame,
+            text="  💾 Save Keys  ",
+            font=("Segoe UI", 10, "bold"),
+            fg="#ffffff", bg="#6366f1",
+            cursor="hand2", padx=16, pady=6
+        )
+        self.api_save_btn.pack(side=tk.LEFT)
+        self.api_save_btn.bind("<Button-1>", lambda e: self._save_api_keys())
+        self.api_save_btn.bind("<Enter>", lambda e: self.api_save_btn.config(bg="#818cf8"))
+        self.api_save_btn.bind("<Leave>", lambda e: self.api_save_btn.config(bg="#6366f1"))
+
+        self.api_status_label = tk.Label(
+            api_btn_frame,
+            text="",
+            font=("Segoe UI", 9),
+            fg="#22c55e", bg="#161632"
+        )
+        self.api_status_label.pack(side=tk.LEFT, padx=12)
+
+        # ═══════════════════════════════════════════════════════════════
+
         # Main content area with card-like design
         self.content_frame = tk.Frame(self.root, bg="#0d0d1a")
-        self.content_frame.pack(expand=True, fill=tk.BOTH, padx=30, pady=25)
+        self.content_frame.pack(expand=True, fill=tk.BOTH, padx=30, pady=(12, 25))
 
         # Text area with custom styling - raised card effect
         self.text_area = tk.Text(
@@ -189,6 +311,33 @@ class ModernLinguistGUI:
         self.root.bind("<Escape>", self.hide_window)
         self.root.protocol("WM_DELETE_WINDOW", self.hide_window)
 
+    def _toggle_api_panel(self):
+        """Toggle the API key settings panel open/closed."""
+        if self._api_panel_open:
+            self.api_panel.pack_forget()
+            self.api_toggle_btn.config(text="⚙️  API Keys  ▸")
+            self._api_panel_open = False
+        else:
+            # Pack after toggle frame, before content frame
+            self.api_panel.pack(after=self.api_toggle_frame, fill=tk.X, padx=30, pady=(6, 0))
+            self.api_toggle_btn.config(text="⚙️  API Keys  ▾")
+            self._api_panel_open = True
+
+    def _save_api_keys(self):
+        """Save API keys from textarea to file and reload."""
+        global API_KEYS
+        raw = self.api_textarea.get("1.0", tk.END)
+        keys = [line.strip() for line in raw.split("\n") if line.strip() and not line.strip().startswith("#")]
+        if not keys:
+            self.api_status_label.config(text="⚠️ No keys entered!", fg="#f87171")
+            return
+        save_api_keys(keys)
+        API_KEYS = keys
+        self.api_key_count_label.config(text=f"  ({len(keys)} keys loaded)")
+        self.api_status_label.config(text=f"✅ Saved {len(keys)} keys!", fg="#22c55e")
+        # Clear status after 3s
+        self.root.after(3000, lambda: self.api_status_label.config(text=""))
+
     def center_window(self, width, height):
         screen_width = self.root.winfo_screenwidth()
         screen_height = self.root.winfo_screenheight()
@@ -200,25 +349,25 @@ class ModernLinguistGUI:
         self.root.withdraw()
 
     def show_result(self, title, content):
-        """Show result - dictionary: floating popup only (main window stays hidden). Grammar: main window."""
+        """Show result — dictionary & grammar both use floating popups."""
         is_dictionary = (title in {"AI Dictionary", "Looking up...", "Dictionary Error"}) or \
                         (title == "Error" and ("No text selected" in content or "No valid word" in content))
+        is_grammar = title in {"Structure Analysis", "Grammar Analyzing..."}
 
         if is_dictionary:
             if title == "Looking up...":
-                # Still loading — keep main window hidden, show a tiny loading popup
                 self.root.after(0, self.root.withdraw)
                 self.root.after(0, lambda t=title, c=content: self._show_loading_popup(t, c))
-            elif title in {"Error", "Dictionary Error"}:
-                # Error — show brief small popup then hide
-                self.root.after(0, self.root.withdraw)
-                self.root.after(0, lambda t=title, c=content: self._show_dict_popup(t, c))
             else:
-                # Full result → hide main window, show floating popup card
                 self.root.after(0, self.root.withdraw)
                 self.root.after(0, lambda t=title, c=content: self._show_dict_popup(t, c))
-        elif title in {"Analyzing...", "Error"}:
-            self.root.after(0, lambda: self._safe_update_ui(title, content))
+        elif is_grammar:
+            self.root.after(0, self.root.withdraw)
+            self.root.after(0, lambda t=title, c=content: self._show_grammar_popup(t, c))
+        elif title == "Analyzing...":
+            # Show loading popup for grammar too
+            self.root.after(0, self.root.withdraw)
+            self.root.after(0, lambda t=title, c=content: self._show_loading_popup(t, c))
         else:
             self.root.after(0, lambda: self._safe_update_ui(title, content))
 
@@ -429,6 +578,212 @@ class ModernLinguistGUI:
             for ch in w.winfo_children(): _bind_all(ch)
         _bind_all(popup)
 
+    def _show_grammar_popup(self, title, body):
+        """Show a beautiful floating popup card with grammar analysis result."""
+        import re
+
+        # ── Destroy previous popups ──────────────────────────────────────
+        if hasattr(self, '_dict_popup') and self._dict_popup:
+            try: self._dict_popup.destroy()
+            except: pass
+            self._dict_popup = None
+        if hasattr(self, '_grammar_popup') and self._grammar_popup:
+            try: self._grammar_popup.destroy()
+            except: pass
+            self._grammar_popup = None
+
+        # ── Create Toplevel ────────────────────────────────────────────
+        popup = tk.Toplevel(self.root)
+        popup.overrideredirect(True)
+        popup.attributes("-topmost", True)
+        popup.attributes("-alpha", 0.0)
+        popup.configure(bg="#0f172a")
+        self._grammar_popup = popup
+
+        W = 620
+        MAX_H = 700
+
+        # ── Outer card frame ───────────────────────────────────────────
+        card = tk.Frame(popup, bg="#1e293b", relief="flat", bd=0)
+        card.pack(padx=2, pady=2, fill="both", expand=True)
+
+        # Accent top bar (gradient-like)
+        accent = tk.Canvas(card, bg="#1e293b", highlightthickness=0, height=4)
+        accent.pack(fill="x")
+        accent.create_rectangle(0, 0, W, 4, fill="#6366f1", outline="")
+
+        # ── Header ─────────────────────────────────────────────────────
+        header = tk.Frame(card, bg="#1e293b")
+        header.pack(fill="x", padx=20, pady=(12, 0))
+        tk.Label(header, text="📝 Grammar Analysis", font=("Segoe UI", 16, "bold"),
+                 fg="#f8fafc", bg="#1e293b", anchor="w").pack(side="left")
+
+        # Divider
+        tk.Frame(card, bg="#334155", height=1).pack(fill="x", padx=18, pady=(8, 0))
+
+        # ── Scrollable content area ────────────────────────────────────
+        content_frame = tk.Frame(card, bg="#1e293b")
+        content_frame.pack(fill="both", expand=True, padx=2, pady=2)
+
+        text_widget = tk.Text(
+            content_frame, wrap=tk.WORD, font=("Segoe UI", 10),
+            bg="#1e293b", fg="#e2e8f0", relief=tk.FLAT,
+            padx=18, pady=14, borderwidth=0, highlightthickness=0,
+            spacing1=6, spacing2=4,
+            selectbackground="#6366f1", selectforeground="#ffffff",
+            cursor="arrow", width=65, height=30
+        )
+
+        scrollbar = tk.Scrollbar(content_frame, command=text_widget.yview,
+                                 bg="#1e293b", activebackground="#6366f1",
+                                 troughcolor="#0f172a", width=10)
+        text_widget.config(yscrollcommand=scrollbar.set)
+
+        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        text_widget.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+
+        # ── Configure text tags ────────────────────────────────────────
+        text_widget.tag_configure("section_grammar",   foreground="#fbbf24", font=("Segoe UI", 12, "bold"), spacing1=14)
+        text_widget.tag_configure("section_analysis",  foreground="#22d3ee", font=("Segoe UI", 12, "bold"), spacing1=14)
+        text_widget.tag_configure("section_translate",  foreground="#c084fc", font=("Segoe UI", 12, "bold"), spacing1=14)
+        text_widget.tag_configure("section_usage",     foreground="#34d399", font=("Segoe UI", 12, "bold"), spacing1=14)
+        text_widget.tag_configure("section_vocab",     foreground="#60a5fa", font=("Segoe UI", 12, "bold"), spacing1=14)
+        text_widget.tag_configure("red_bold",   foreground="#f87171", font=("Segoe UI", 10, "bold"))
+        text_widget.tag_configure("green_bold",  foreground="#34d399", font=("Segoe UI", 10, "bold"))
+        text_widget.tag_configure("bold",        foreground="#f8fafc", font=("Segoe UI", 10, "bold"))
+        text_widget.tag_configure("formula",     foreground="#cbd5e1", font=("Consolas", 10))
+        text_widget.tag_configure("normal",      foreground="#cbd5e1", font=("Segoe UI", 10))
+        text_widget.tag_configure("divider",     foreground="#475569", font=("Segoe UI", 8))
+
+        # ── Parse and render content ───────────────────────────────────
+        section_map = {
+            "GRAMMAR STRUCTURE": "section_grammar",
+            "SENTENCE ANALYSIS": "section_analysis",
+            "TRANSLATE SENTENCE": "section_translate",
+            "TRANSLATION":       "section_translate",
+            "USAGE":             "section_usage",
+            "VOCABULARY":        "section_vocab",
+        }
+        section_emoji = {
+            "GRAMMAR STRUCTURE": "🏗️",
+            "SENTENCE ANALYSIS": "📊",
+            "TRANSLATE SENTENCE": "🌏",
+            "TRANSLATION":       "🌏",
+            "USAGE":             "💡",
+            "VOCABULARY":        "📚",
+        }
+
+        color_pattern = re.compile(r'(<red>.*?</red>|<green>.*?</green>|<b>.*?</b>)')
+        section_pattern = re.compile(r'^---\s*(.+?)\s*---\s*$')
+
+        lines = body.split('\n')
+        for line in lines:
+            stripped = line.strip()
+
+            # Section headers
+            sec_m = section_pattern.match(stripped)
+            if sec_m:
+                sec_name = sec_m.group(1).strip().upper()
+                tag = section_map.get(sec_name, "section_grammar")
+                emoji = section_emoji.get(sec_name, "📌")
+                text_widget.insert(tk.END, "\n")
+                text_widget.insert(tk.END, f"{'━' * 50}\n", "divider")
+                text_widget.insert(tk.END, f"{emoji}  {sec_name}\n", tag)
+                continue
+
+            # Lines with color tags
+            parts = color_pattern.split(line)
+            has_color = len(parts) > 1
+
+            for part in parts:
+                if part.startswith('<red>') and part.endswith('</red>'):
+                    text_widget.insert(tk.END, part[5:-6], "red_bold")
+                elif part.startswith('<green>') and part.endswith('</green>'):
+                    text_widget.insert(tk.END, part[7:-8], "green_bold")
+                elif part.startswith('<b>') and part.endswith('</b>'):
+                    text_widget.insert(tk.END, part[3:-4], "bold")
+                else:
+                    # Formula lines (contain S +, V +, WILL, etc.)
+                    is_formula = has_color and any(kw in part for kw in [' + ', ' S ', ' V ', ' O'])
+                    text_widget.insert(tk.END, part, "formula" if is_formula else "normal")
+
+            text_widget.insert(tk.END, "\n")
+
+        text_widget.config(state=tk.DISABLED)
+
+        # ── Footer hint ────────────────────────────────────────────────
+        footer = tk.Frame(card, bg="#0f172a")
+        footer.pack(fill="x", padx=0, pady=0)
+        tk.Label(footer, text="  Click to close  ·  ESC  ·  auto-closes in 30s  ",
+                 font=("Segoe UI", 8), fg="#475569", bg="#0f172a",
+                 anchor="e").pack(fill="x", padx=14, pady=6)
+
+        # ── Position: center screen ────────────────────────────────────
+        popup.update_idletasks()
+        sw = popup.winfo_screenwidth()
+        sh = popup.winfo_screenheight()
+        pw = min(popup.winfo_reqwidth(), W + 40)
+        ph = min(popup.winfo_reqheight(), MAX_H)
+        popup.geometry(f"{pw}x{ph}+{(sw - pw) // 2}+{(sh - ph) // 2}")
+
+        # ── Fade-in animation ──────────────────────────────────────────
+        def _fade_in(step=0):
+            if step <= 10:
+                try:
+                    popup.attributes("-alpha", step / 10 * 0.97)
+                    popup.after(20, lambda: _fade_in(step + 1))
+                except: pass
+        _fade_in()
+
+        # ── Auto-close after 30s ───────────────────────────────────────
+        def _close():
+            try:
+                def _fade_out(step=10):
+                    if step >= 0:
+                        try:
+                            popup.attributes("-alpha", step / 10 * 0.97)
+                            popup.after(30, lambda: _fade_out(step - 1))
+                        except: pass
+                    else:
+                        try: popup.destroy()
+                        except: pass
+                _fade_out()
+            except: pass
+
+        self._grammar_close_id = popup.after(30000, _close)
+
+        # ── Hover: pause / resume auto-close ──────────────────────────
+        def _on_enter(e):
+            try: popup.after_cancel(self._grammar_close_id)
+            except: pass
+        def _on_leave(e):
+            try: popup.after_cancel(self._grammar_close_id)
+            except: pass
+            self._grammar_close_id = popup.after(30000, _close)
+
+        def _bind_hover(w):
+            w.bind("<Enter>", _on_enter)
+            w.bind("<Leave>", _on_leave)
+            for ch in w.winfo_children(): _bind_hover(ch)
+        _bind_hover(popup)
+
+        # ── Click to close ─────────────────────────────────────────────
+        def _on_click(e):
+            # Don't close if clicking scrollbar or selecting text
+            if isinstance(e.widget, tk.Scrollbar): return
+            try: popup.after_cancel(self._grammar_close_id)
+            except: pass
+            _close()
+
+        def _bind_all_click(w):
+            if not isinstance(w, (tk.Scrollbar, tk.Text)):
+                w.bind("<Button-1>", _on_click)
+            for ch in w.winfo_children(): _bind_all_click(ch)
+        _bind_all_click(popup)
+
+        # ── ESC to close ───────────────────────────────────────────────
+        popup.bind("<Escape>", lambda e: _close())
+        popup.focus_set()
 
 
     def _safe_update_ui(self, title, content):
@@ -651,54 +1006,30 @@ Rules: no markdown, no extra text, no numbered lists, no (obsolete) labels."""
 def analyze_structure_with_ai(sentence):
     global current_key_idx
     prompt = f"""
-You are an expert English grammar teacher. Analyze this sentence in detail.
+Analyze this English sentence's grammar. Use color tags: <green>(+)(-)(?))</green>, <red>core grammar</red>, <b>key terms</b>.
 
-📌 IMPORTANT RULES:
-1. Keep ALL English content UNCHANGED:
-   - The original sentence
-   - Example sentences (must be in English)
-   - Grammar symbols: S, V, O, N, Adj, Adv, Prep, V2, V3, BE, DO, etc.
-   - The formula structure (+, -, ?)
-
-2. Provide ALL explanations in English EXCEPT the translation:
-   - Section headers
-   - Grammatical function descriptions
-   - Usage explanations
-   - Vocabulary definitions
-
-3. Use these EXACT color tags:
-   - <green>(+)</green>, <green>(-)</green>, <green>(?)</green> for formula symbols
-   - <red>core grammar</red> for main grammar point in formulas
-   - <b>important</b> for labels and key terms
-
-📋 Respond EXACTLY in this format:
+Respond in this EXACT format:
 
 --- GRAMMAR STRUCTURE ---
-Name: <b>[Grammar structure name in English]</b>
+Name: <b>[Structure name]</b>
 
-General Rules:
-<green>(+)</green> S + <red>[main verb form]</red> + O
-    Example: [English example sentence]
-<green>(-)</green> S + <red>[negative form]</red> + V + O
-    Example: [English example sentence]
-<green>(?)</green> [Question word] + <red>[auxiliary]</red> + S + V?
-    Example: [English example sentence]
+<green>(+)</green> S + <red>[verb form]</red> + O → Example: [sentence]
+<green>(-)</green> S + <red>[neg form]</red> + V + O → Example: [sentence]
+<green>(?)</green> <red>[aux]</red> + S + V? → Example: [sentence]
 
-Exact Sentence Diagram:
-[Symbol-based formula using S, V, O, N, Adj, Adv, Prep, V2, V3, BE, etc. Highlight main grammar in <red>...</red>]
+Diagram: [S + <red>grammar</red> + O using symbols]
 
 --- SENTENCE ANALYSIS ---
-• <b>"[English words]"</b> → [English explanation of grammatical function]
-• <b>"[English words]"</b> → [English explanation of grammatical function]
+• <b>"[words]"</b> → [grammatical function]
 
 --- TRANSLATE SENTENCE ---
-[Provide a natural, accurate, and easy-to-understand translation of the entire English sentence into Vietnamese.]
+[Vietnamese translation]
 
 --- USAGE ---
-[English explanation of when to use this structure]
+[When to use this structure]
 
 --- VOCABULARY ---
-• <b>[Hard word]</b> (N/V/Adj/Adv): [English definition]
+• <b>[word]</b> (POS): [definition]
 
 Sentence: "{sentence}"
 """
@@ -911,7 +1242,7 @@ def process_grammar_hotkey(gui):
     text = grab_clipboard_text(hwnd)
     if not text:
         return gui.show_result("Error", "No text selected!")
-    gui.show_result("Analyzing...", f"Checking grammar for:\n\n\"{text}\"")
+    gui.show_result("Analyzing...", f"⚙️  Analyzing grammar...")
     threading.Thread(target=lambda: gui.show_result("Structure Analysis", analyze_structure_with_ai(text)), daemon=True).start()
 
 def start_listener(gui):
@@ -931,6 +1262,11 @@ def start_listener(gui):
                 shift_pressed = True
             elif key in (pynput_keyboard.Key.alt, pynput_keyboard.Key.alt_l, pynput_keyboard.Key.alt_r):
                 alt_pressed = True
+            elif key == pynput_keyboard.Key.f12:
+                print("[Hotkey] F12 → Quitting app...")
+                try: gui.root.after(0, gui.root.destroy)
+                except: pass
+                import os; os._exit(0)
         except AttributeError:
             pass
     
@@ -969,12 +1305,6 @@ def start_listener(gui):
                 elif key.vk == 77 and ctrl_pressed and not shift_pressed and not alt_pressed:  # M
                     print("[Hotkey] Ctrl+M triggered!")
                     threading.Thread(target=lambda: process_ai_dictionary_hotkey(gui), daemon=True).start()
-            # Ctrl+Alt+X → Quit app
-            if hasattr(key, 'char') and getattr(key, 'char', '') and key.char.lower() == 'x' and ctrl_pressed and alt_pressed:
-                print("[Hotkey] Ctrl+Alt+X → Quitting app...")
-                try: gui.root.after(0, gui.root.destroy)
-                except: pass
-                import os; os._exit(0)
         except AttributeError:
             pass
     
@@ -996,7 +1326,7 @@ if __name__ == "__main__":
     print("  Ctrl+Shift+Q   : Dictionary lookup (DB → AI fallback)")
     print("  Ctrl+M         : Dictionary lookup (AI API only)")
     print("  Alt+Shift+W    : Grammar Analysis")
-    print("  Ctrl+Alt+X     : Quit app")
+    print("  F12            : Quit app")
     print("  ESC            : Hide window")
 
     gui = ModernLinguistGUI()
